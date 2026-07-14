@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shortly — URL Shortener</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: Arial, sans-serif;
+            background: #0f1117;
+            color: #fff;
+            min-height: 100vh;
+        }
+        nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 32px;
+            border-bottom: 1px solid #1e2030;
+        }
+        .logo { font-size: 20px; font-weight: 600; color: #7F77DD; }
+        .nav-btn {
+            padding: 8px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .btn-outline {
+            border: 1px solid #7F77DD;
+            color: #7F77DD;
+            background: transparent;
+            margin-right: 8px;
+        }
+        .btn-primary {
+            background: #7F77DD;
+            color: white;
+            border: none;
+        }
+        .hero {
+            text-align: center;
+            padding: 80px 20px 40px;
+        }
+        .hero h1 {
+            font-size: 42px;
+            margin-bottom: 12px;
+            background: linear-gradient(135deg, #7F77DD, #A78BFA);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .hero p {
+            color: #888;
+            font-size: 16px;
+            margin-bottom: 40px;
+        }
+        .shorten-box {
+            display: flex;
+            gap: 10px;
+            max-width: 580px;
+            margin: 0 auto;
+        }
+        .shorten-box input {
+            flex: 1;
+            padding: 14px 16px;
+            background: #1a1d27;
+            border: 1px solid #2e3148;
+            border-radius: 8px;
+            color: #fff;
+            font-size: 15px;
+            outline: none;
+        }
+        .shorten-box input:focus { border-color: #7F77DD; }
+        .shorten-box button {
+            padding: 14px 24px;
+            background: #7F77DD;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .shorten-box button:hover { background: #6B63C9; }
+        .result-box {
+            max-width: 580px;
+            margin: 24px auto 0;
+            background: #1a1d27;
+            border: 1px solid #2e3148;
+            border-radius: 10px;
+            padding: 20px;
+            display: none;
+        }
+        .result-label { color: #888; font-size: 13px; margin-bottom: 8px; }
+        .result-url {
+            color: #A78BFA;
+            font-size: 16px;
+            word-break: break-all;
+            margin-bottom: 14px;
+        }
+        .copy-btn {
+            padding: 8px 20px;
+            background: #10B981;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .error { color: #f87171; margin-top: 10px; text-align: center; display: none; }
+        .login-hint {
+            text-align: center;
+            margin-top: 40px;
+            color: #888;
+            font-size: 14px;
+        }
+        .login-hint a { color: #7F77DD; text-decoration: none; }
+    </style>
+</head>
+<body>
+    <nav>
+        <span class="logo">🔗 Shortly</span>
+        <div>
+            <a href="#" onclick="login()" class="nav-btn btn-outline">Login</a>
+            <a href="#" onclick="login()" class="nav-btn btn-primary">Sign Up</a>
+        </div>
+    </nav>
+
+    <div class="hero">
+        <h1>Shorten Your Links</h1>
+        <p>Fast, free, and simple URL shortener</p>
+
+        <div class="shorten-box">
+            <input type="text" id="longUrl" placeholder="Paste your long URL here..." />
+            <button onclick="shortenUrl()">Shorten!</button>
+        </div>
+
+        <div class="error" id="error">Please enter a valid URL starting with https://</div>
+
+        <div class="result-box" id="result">
+            <p class="result-label">Your short URL is ready!</p>
+            <p class="result-url" id="shortUrl"></p>
+            <button class="copy-btn" onclick="copyUrl()">Copy URL</button>
+        </div>
+
+        <p class="login-hint">
+            Want to track your links? 
+            <a href="#" onclick="login()">Create a free account →</a>
+        </p>
+    </div>
+
+    <script>
+        const API = "https://irk8ymib9j.execute-api.ap-south-1.amazonaws.com";
+        const COGNITO_DOMAIN = "https://ap-south-1yiyvop7cj.auth.ap-south-1.amazoncognito.com";
+        const CLIENT_ID = "43n1ljrp41ou9cdvdr6qrpo22i";
+        const REDIRECT_URI = "https://d3s1qmzc6icpyj.cloudfront.net/callback.html";;
+
+        function login() {
+            window.location.href = `${COGNITO_DOMAIN}/login?client_id=${CLIENT_ID}&response_type=code&scope=email+openid+phone&redirect_uri=${encodeURIComponent(REDIRECT_URI)}`;
+        }
+
+        async function shortenUrl() {
+            const longUrl = document.getElementById("longUrl").value.trim();
+            const errorDiv = document.getElementById("error");
+            const resultBox = document.getElementById("result");
+
+            if (!longUrl.startsWith("http")) {
+                errorDiv.style.display = "block";
+                resultBox.style.display = "none";
+                return;
+            }
+
+            errorDiv.style.display = "none";
+
+            const response = await fetch(`${API}/shorten`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ long_url: longUrl })
+            });
+
+            const data = await response.json();
+            document.getElementById("shortUrl").textContent = data.short_url;
+            resultBox.style.display = "block";
+        }
+
+        function copyUrl() {
+            const url = document.getElementById("shortUrl").textContent;
+            navigator.clipboard.writeText(url);
+            alert("Copied to clipboard!");
+        }
+    </script>
+</body>
+</html>
